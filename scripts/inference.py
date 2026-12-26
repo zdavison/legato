@@ -6,6 +6,7 @@ import numpy as np
 from tqdm import tqdm
 from datasets import load_from_disk
 from PIL import Image
+from legato.decoding import batch_decode_abc
 from legato.models import LegatoModel
 from transformers import AutoProcessor, GenerationConfig
 
@@ -72,7 +73,7 @@ if __name__ == "__main__":
 
         output_tokens.extend(outputs.tolist())
 
-    abc_outputs = processor.batch_decode(output_tokens, skip_special_tokens=True)
+    abc_outputs = batch_decode_abc(processor.tokenizer, output_tokens)
 
     special_tokens = processor.tokenizer.all_special_ids 
     preds = remove_special_tokens(output_tokens, special_tokens)

@@ -6,6 +6,7 @@ import numpy as np
 from tqdm import tqdm
 from datasets import load_from_disk
 from PIL import Image
+from legato.decoding import decode_abc
 from legato.models import LegatoModel, LegatoSegmentProcessor
 from transformers import AutoProcessor, GenerationConfig
 from utils.merge_abc import merge_abc
@@ -89,7 +90,7 @@ def process_item_on_gpu(item, gpu_id, model_path, processor_path, beam_size, fp1
             )
 
         generated_tokens = outputs[0][len(inputs["input_ids"][0]):]
-        predicted.append(processor.tokenizer.decode(generated_tokens, skip_special_tokens=True))
+        predicted.append(decode_abc(processor.tokenizer, generated_tokens))
     
     try:
         merged_prediction = merge_abc(predicted)
