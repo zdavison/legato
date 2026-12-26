@@ -22,6 +22,7 @@ import torch  # noqa: E402
 from legato.pipeline import (  # noqa: E402
     DEFAULT_BEAM_SIZE,
     DEFAULT_MAX_LENGTH,
+    DEFAULT_MAX_NEW_TOKENS,
     DEFAULT_PDF_DPI,
     DEFAULT_REPETITION_PENALTY,
     DEFAULT_YOLO_CONF,
@@ -50,6 +51,8 @@ def main() -> int:
                    help="Beam size for generation (default: greedy)")
     p.add_argument("--repetition_penalty", type=float, default=DEFAULT_REPETITION_PENALTY)
     p.add_argument("--max_length", type=int, default=DEFAULT_MAX_LENGTH)
+    p.add_argument("--max_new_tokens", type=int, default=DEFAULT_MAX_NEW_TOKENS,
+                   help="Cap on generated tokens per system, on top of --max_length (default: none)")
     p.add_argument("--fp16", action="store_true")
     p.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     p.add_argument("--output", default=None, help="Write the ABC here instead of stdout")
@@ -66,7 +69,8 @@ def main() -> int:
         args.model_path, segmenter=args.segmenter, processor_path=args.processor_path,
         device=args.device, fp16=args.fp16,
         yolo_conf=args.yolo_conf, yolo_imgsz=args.yolo_imgsz, beam_size=args.beam_size,
-        repetition_penalty=args.repetition_penalty, max_length=args.max_length)
+        repetition_penalty=args.repetition_penalty, max_length=args.max_length,
+        max_new_tokens=args.max_new_tokens)
 
     abc, per_system, paths = omr(image_path, segments_dir=args.segments_dir,
                                  return_segments=True)

@@ -163,6 +163,7 @@ def process_shard(args_tuple):
             seg_paths, model, processor, device=device,
             beam_size=args.beam_size, max_length=args.max_length,
             repetition_penalty=args.repetition_penalty,
+            max_new_tokens=args.max_new_tokens,
         )
         result = (idx, segs, merged, seg_paths)
         with open(rp + ".tmp", "w") as f:
@@ -191,6 +192,8 @@ def main():
     ap.add_argument("--beam_size", type=int, default=DEFAULT_BEAM_SIZE)
     ap.add_argument("--repetition_penalty", type=float, default=1.1)
     ap.add_argument("--max_length", type=int, default=DEFAULT_MAX_LENGTH)
+    ap.add_argument("--max_new_tokens", type=int, default=None,
+                    help="Cap on generated tokens per system, on top of --max_length (default: none)")
     ap.add_argument("--fp16", action="store_true")
     ap.add_argument("--num_gpus", type=int, default=1)
     ap.add_argument("--work_dir", required=True)

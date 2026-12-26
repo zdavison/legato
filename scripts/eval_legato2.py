@@ -114,6 +114,7 @@ def process_shard(args_tuple):
             segment_paths, model, processor, device=device,
             beam_size=args.beam_size, max_length=args.max_length,
             repetition_penalty=args.repetition_penalty,
+            max_new_tokens=args.max_new_tokens,
         )
         result = (idx, segments_pred, merged_pred, segment_paths)
         with open(result_path + ".tmp", "w") as f:
@@ -139,6 +140,8 @@ def main():
     parser.add_argument("--beam_size", type=int, default=1, help="Beam size for generation (default: greedy)")
     parser.add_argument("--repetition_penalty", type=float, default=1.1, help="Repetition penalty for generation")
     parser.add_argument("--max_length", type=int, default=2048)
+    parser.add_argument("--max_new_tokens", type=int, default=None,
+                        help="Cap on generated tokens per system, on top of --max_length (default: none)")
     parser.add_argument("--fp16", action="store_true")
     parser.add_argument("--num_gpus", type=int, default=1)
     parser.add_argument("--work_dir", default=None, help="Where page images and segments are written (default: <output>_work)")
