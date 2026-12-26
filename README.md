@@ -65,6 +65,11 @@ as JSON.
 Decoding defaults follow the paper: greedy search (beam size 1), repetition penalty 1.1 and a
 maximum length of 2048. Segmentation uses confidence 0.7 at image size 640.
 
+The maximum length covers the prompt and the output of a system together. If a system repeats
+itself until it hits that limit, its text is kept out of the prompt of the later systems.
+`max_new_tokens` (`--max_new_tokens`) also caps the output of each system, which ends such a
+system sooner. It is off by default: choose a value well above the longest system you expect.
+
 On Apple silicon, run on the CPU (`device="cpu"`, the command-line default on a Mac). With the
 pinned torch 2.6, generation on MPS crashes in grouped-query attention, and loading with
 `attn_implementation="eager"`, which avoids the crash, was about eight times slower than the CPU
