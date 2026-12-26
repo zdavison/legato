@@ -40,6 +40,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from legato.decoding import decode_abc  # noqa: E402
 from legato.models import LegatoModel, LegatoSegmentProcessor  # noqa: E402
 from utils.merge_abc import merge_abc  # noqa: E402
 
@@ -275,7 +276,7 @@ def transcribe_segments(
             )
 
         generated_tokens = outputs[0][len(inputs["input_ids"][0]) :]
-        predicted.append(processor.tokenizer.decode(generated_tokens, skip_special_tokens=True))
+        predicted.append(decode_abc(processor.tokenizer, generated_tokens))
 
     try:
         merged_prediction = merge_abc(predicted)

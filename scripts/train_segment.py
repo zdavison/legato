@@ -18,6 +18,7 @@ from transformers import (
 from transformers.trainer import TRAINER_STATE_NAME
 from accelerate.logging import get_logger
 from legato.config import DataArguments, ModelArguments
+from legato.decoding import batch_decode_abc
 from legato.models import LegatoConfig, LegatoModel, LegatoSegmentProcessor
 from legato.trainer import LegatoTrainer
 from legato.metrics import compute_error_rates
@@ -229,7 +230,7 @@ def main():
         outputs = trainer.predict(dataset['test'])
 
         if trainer.is_world_process_zero():
-            abc_outputs = processor.batch_decode(outputs.predictions, skip_special_tokens=True)
+            abc_outputs = batch_decode_abc(processor.tokenizer, outputs.predictions)
             preds = remove_special_tokens(outputs.predictions)
             with open(os.path.join(training_args.output_dir, "test_predictions.json"), "w") as f:
                 json.dump({'abc_transcription': abc_outputs, 'tokens': [p.tolist() for p in preds]}, f)

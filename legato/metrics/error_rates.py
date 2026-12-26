@@ -3,6 +3,7 @@ from transformers import PreTrainedTokenizer
 #from nltk import edit_distance
 from Levenshtein import distance
 from tqdm import tqdm
+from legato.decoding import batch_decode_abc
 import multiprocessing
 import numpy as np
 
@@ -25,8 +26,8 @@ def compute_error_rates(
     preds,
 ) -> Dict[str, float]:
 
-    preds_text = tokenizer.batch_decode(preds, skip_special_tokens=True)
-    refs_text = tokenizer.batch_decode(label_ids, skip_special_tokens=True)
+    preds_text = batch_decode_abc(tokenizer, preds)
+    refs_text = batch_decode_abc(tokenizer, label_ids)
 
     SER = error_rate(preds, label_ids, "SER", num_workers)
     CER = error_rate(preds_text, refs_text, "CER", num_workers)
