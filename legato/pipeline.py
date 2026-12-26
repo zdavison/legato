@@ -52,6 +52,7 @@ DEFAULT_YOLO_IMGSZ = 640
 DEFAULT_BEAM_SIZE = 1
 DEFAULT_REPETITION_PENALTY = 1.1
 DEFAULT_MAX_LENGTH = 2048
+DEFAULT_MAX_NEW_TOKENS = None  # no cap per system beyond DEFAULT_MAX_LENGTH
 DEFAULT_PDF_DPI = 200
 # process_image_single writes the crops the transcriber reads; these settings decide the
 # bytes it sees, so they are not free to change.
@@ -237,6 +238,34 @@ def load_legato(model_path: str, processor_path: str, device: str, fp16: bool):
     return model, processor
 
 
+def has_repeating_tail(text: str, max_period: int = 100, min_length: int = 100) -> bool:
+    """Whether the text ends in one short piece repeated over and over.
+
+    The repeated part has to cover at least ``min_length`` characters and four repeats.
+    """
+    for period in range(1, max_period + 1):
+        length = max(min_length, 4 * period)
+        if len(text) < length:
+            return False
+        tail = text[-length:]
+        if tail[period:] == tail[:-period]:
+            return True
+    return False
+
+
+def text_for_prompt(text: str, finished: bool, is_first: bool) -> str:
+    """What a transcribed system adds to the prompt of the systems below it.
+
+    That is its whole text, unless generation ran away: it stopped at a token limit in the
+    middle of a repetition. As a prompt, such text makes the later systems fail too, so it is
+    left out. The first system then still contributes its header (key, meter, unit length).
+    """
+    if finished or not has_repeating_tail(text):
+        return text
+    body = re.search(r"^V:", text, flags=re.MULTILINE)
+    return text[:body.start()] if is_first and body else ""
+
+
 def transcribe_segments(
     segment_paths: List[str],
     model: LegatoModel,
@@ -245,16 +274,16 @@ def transcribe_segments(
     beam_size: int,
     max_length: int,
     repetition_penalty: float = 1.1,
+    max_new_tokens: Optional[int] = DEFAULT_MAX_NEW_TOKENS,
 ) -> Tuple[List[str], str]:
-    generation_config = GenerationConfig(
-        max_length=max_length,
-        num_beams=beam_size,
-        repetition_penalty=repetition_penalty,
-    )
+    """Read the systems in order, each conditioned on the ABC of the ones above it.
 
+    ``max_length`` limits prompt and output together; ``max_new_tokens`` additionally limits
+    the output of each system.
+    """
     predicted: List[str] = []
+    prefix = ""
     for image_path in segment_paths:
-        prefix = "".join(predicted)
         with Image.open(image_path) as img:
             inputs = processor(
                 images=[img],
@@ -267,6 +296,14 @@ def transcribe_segments(
         inputs.pop("token_type_ids", None)
         inputs = {k: v.to(device) for k, v in inputs.items()}
 
+        prompt_length = inputs["input_ids"].shape[1]
+        generation_config = GenerationConfig(
+            max_length=(max_length if max_new_tokens is None
+                        else min(max_length, prompt_length + max_new_tokens)),
+            num_beams=beam_size,
+            repetition_penalty=repetition_penalty,
+        )
+
         with torch.no_grad():
             outputs = model.generate(
                 **inputs,
@@ -276,6 +313,9 @@ def transcribe_segments(
 
         generated_tokens = outputs[0][len(inputs["input_ids"][0]) :]
         predicted.append(processor.tokenizer.decode(generated_tokens, skip_special_tokens=True))
+
+        finished = processor.tokenizer.eos_token_id in generated_tokens.tolist()
+        prefix += text_for_prompt(predicted[-1], finished, is_first=len(predicted) == 1)
 
     try:
         merged_prediction = merge_abc(predicted)
@@ -292,7 +332,8 @@ class Legato2:
                  yolo_conf: float = DEFAULT_YOLO_CONF, yolo_imgsz: int = DEFAULT_YOLO_IMGSZ,
                  beam_size: int = DEFAULT_BEAM_SIZE,
                  repetition_penalty: float = DEFAULT_REPETITION_PENALTY,
-                 max_length: int = DEFAULT_MAX_LENGTH):
+                 max_length: int = DEFAULT_MAX_LENGTH,
+                 max_new_tokens: Optional[int] = DEFAULT_MAX_NEW_TOKENS):
         self.model = model
         self.processor = processor
         self.segmenter = segmenter
@@ -302,6 +343,7 @@ class Legato2:
         self.beam_size = beam_size
         self.repetition_penalty = repetition_penalty
         self.max_length = max_length
+        self.max_new_tokens = max_new_tokens
 
     # ---- loading -------------------------------------------------------------------
 
@@ -369,7 +411,8 @@ class Legato2:
 
     def transcribe(self, segment_paths: Sequence[str], beam_size: Optional[int] = None,
                    repetition_penalty: Optional[float] = None,
-                   max_length: Optional[int] = None) -> Tuple[List[str], str]:
+                   max_length: Optional[int] = None,
+                   max_new_tokens: Optional[int] = None) -> Tuple[List[str], str]:
         """Read the systems in order, each conditioned on the ABC produced so far."""
         return transcribe_segments(
             list(segment_paths),
@@ -380,6 +423,7 @@ class Legato2:
             max_length=self.max_length if max_length is None else max_length,
             repetition_penalty=(self.repetition_penalty if repetition_penalty is None
                                 else repetition_penalty),
+            max_new_tokens=self.max_new_tokens if max_new_tokens is None else max_new_tokens,
         )
 
     # ---- the whole thing -----------------------------------------------------------
